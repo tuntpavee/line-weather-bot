@@ -9,7 +9,6 @@ on:
     - cron: "5 23 * * *"    # 06:05 backup
     - cron: "30 23 * * *"   # 06:30 backup
     - cron: "0 0 * * *"     # 07:00 last backup
-    - cron: "2 5 * * *"     # TEMPORARY test 12:02 Bangkok, remove after test
   # Started by the cron-job.org timer at 05:55 Bangkok (with automatic=true),
   # or by hand with the "Run workflow" button (always sends).
   workflow_dispatch:
