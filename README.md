@@ -73,6 +73,30 @@ After that, it runs every day at 05:40 Bangkok time and usually lands around 6:0
 
 The radar images are saved to a separate `radar-images` branch, which keeps about 2 weeks of images and deletes older ones.
 
+### Step 4: On-time trigger (cron-job.org)
+
+GitHub's own timer is "best effort", so an outside timer starts the run at 05:55. GitHub's schedule stays on as a backup, and the once-a-day marker stops duplicates.
+
+1. **Create a GitHub access key** that can only start runs in this repository. Go to https://github.com/settings/personal-access-tokens/new:
+   - **Token name:** `cron-job weather bot`
+   - **Expiration:** the longest available. Add a calendar reminder to renew it.
+   - **Repository access:** *Only select repositories* → `line-weather-bot`
+   - **Permissions → Repository permissions → Actions:** *Read and write*. Leave everything else as it is.
+   - **Generate token** and copy it.
+2. **Create a free account** at https://cron-job.org, then **Create cronjob**:
+   - **URL:** `https://api.github.com/repos/tuntpavee/line-weather-bot/actions/workflows/daily-weather.yml/dispatches`
+   - **Schedule:** custom, every day at **05:55**, time zone **Asia/Bangkok**
+   - **Advanced:**
+     - **Request method:** `POST`
+     - **Headers:**
+       - `Authorization: Bearer <your token>`
+       - `Accept: application/vnd.github+json`
+       - `X-GitHub-Api-Version: 2022-11-28`
+       - `Content-Type: application/json`
+     - **Request body:** `{"ref":"main","inputs":{"automatic":"true"}}`
+   - **Notifications:** turn on *notify on failure*
+3. **Test run** in cron-job.org should get the response **204**. If today's report has already gone out, that run just logs "already sent" and sends nothing.
+
 ### Optional settings (Settings → Variables → Actions)
 | Variable | Default |
 |---|---|
