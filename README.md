@@ -69,7 +69,7 @@ python bot.py send
    - `LINE_GROUP_ID`
 3. **Actions** tab → enable workflows → **Daily weather to LINE** → **Run workflow** to test it once.
 
-After that, it runs every day at 05:40 Bangkok time. GitHub usually starts scheduled jobs 5–15 minutes late, so it lands around 6:00. To change the time, edit the `cron` line in `.github/workflows/daily-weather.yml`. It uses UTC, so Bangkok time minus 7 hours.
+After that, it runs every day at 05:40 Bangkok time and usually lands around 6:00. GitHub's free scheduler sometimes starts runs late or skips them, so there are backup runs at 06:05, 06:30 and 07:00. Whichever run gets through first sends the report and saves a `sent/<date>` marker on the `radar-images` branch; the later runs see it and stop, so the family gets one message a day. Manual **Run workflow** clicks always send. To change the times, edit the `cron` lines in `.github/workflows/daily-weather.yml`. They use UTC, which is Bangkok time minus 7 hours.
 
 The radar images are saved to a separate `radar-images` branch, which keeps about 2 weeks of images and deletes older ones.
 

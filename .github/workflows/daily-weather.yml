@@ -2,9 +2,13 @@ name: Daily weather to LINE
 
 on:
   schedule:
-    # 22:40 UTC = 05:40 Bangkok. GitHub often starts scheduled jobs 5–15 min late,
-    # so the message usually lands around 6:00.
-    - cron: "40 22 * * *"
+    # Times are UTC (Bangkok = UTC+7). GitHub's free scheduler sometimes starts runs
+    # late or skips them, so there are backup times. The first run that gets through
+    # sends the report; the later ones see today's "sent" marker and stop.
+    - cron: "40 22 * * *"   # 05:40 Bangkok (main)
+    - cron: "5 23 * * *"    # 06:05 backup
+    - cron: "30 23 * * *"   # 06:30 backup
+    - cron: "0 0 * * *"     # 07:00 last backup
   workflow_dispatch: {}   # "Run workflow" button for testing
 
 permissions:
@@ -26,19 +30,37 @@ jobs:
       LANGUAGE: ${{ vars.LANGUAGE || 'th' }}
       RADAR_IMAGE_BASE_URL: https://raw.githubusercontent.com/${{ github.repository }}/radar-images
     steps:
+      - name: Already sent today?
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          today=$(TZ=Asia/Bangkok date +%F)
+          echo "today=$today" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "schedule" ] && \
+             gh api "repos/${{ github.repository }}/contents/sent/$today?ref=radar-images" --silent 2>/dev/null; then
+            echo "Today's report was already sent by an earlier run. Nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.guard.outputs.skip != 'true'
 
       - uses: actions/setup-python@v5
+        if: steps.guard.outputs.skip != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - run: pip install -r requirements.txt
+        if: steps.guard.outputs.skip != 'true'
 
       - name: Fetch weather and render radar map
+        if: steps.guard.outputs.skip != 'true'
         run: python bot.py build
 
       - name: Publish radar image
+        if: steps.guard.outputs.skip != 'true'
         continue-on-error: true   # the weather card still goes out if this fails
         run: |
           shopt -s nullglob
@@ -61,7 +83,19 @@ jobs:
           git push --quiet origin radar-images
 
       - name: Send to LINE
+        if: steps.guard.outputs.skip != 'true'
         env:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           LINE_GROUP_ID: ${{ secrets.LINE_GROUP_ID }}
         run: python bot.py send
+
+      - name: Mark today as sent
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day="${{ steps.guard.outputs.today }}"
+          sha=$(gh api "repos/${{ github.repository }}/contents/sent/$day?ref=radar-images" --jq .sha 2>/dev/null || true)
+          gh api -X PUT "repos/${{ github.repository }}/contents/sent/$day" \
+            -f message="sent $day" -f branch=radar-images \
+            -f content="$(date -u +%FT%TZ | base64)" ${sha:+-f sha="$sha"} --silent
