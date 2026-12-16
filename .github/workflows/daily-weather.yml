@@ -91,6 +91,7 @@ jobs:
 
       - name: Mark today as sent
         if: steps.guard.outputs.skip != 'true'
+        continue-on-error: true   # the message is already out; a marker hiccup shouldn't fail the run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
